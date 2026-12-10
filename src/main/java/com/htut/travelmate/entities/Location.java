@@ -48,8 +48,11 @@ public class Location {
     @Column(nullable = false, length = 50)
     private LocationCategory category;
 
-    @Column(name = "visited_at")
-    private LocalDate visitedAt;
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

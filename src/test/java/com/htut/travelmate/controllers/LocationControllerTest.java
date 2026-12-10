@@ -139,7 +139,8 @@ class LocationControllerTest {
                 .latitude(36.4618)
                 .longitude(25.3753)
                 .description("Breathtaking views")
-                .visitedAt(LocalDate.of(2023, 7, 10))
+                .startDate(LocalDate.of(2026, 12, 10))
+                .endDate(LocalDate.of(2026, 12, 14))
                 .build();
 
         LocationResponseDto createdDto = LocationResponseDto.builder()
@@ -148,6 +149,9 @@ class LocationControllerTest {
                 .city("Oia")
                 .country("Greece")
                 .category(LocationCategory.BEACH)
+                .startDate(LocalDate.of(2026, 12, 10))
+                .endDate(LocalDate.of(2026, 12, 14))
+                .totalDays(5)
                 .build();
 
         when(locationService.createLocation(any(CreateLocationRequestDto.class), eq(1L)))
@@ -159,7 +163,50 @@ class LocationControllerTest {
                         .content(objectMapper.writeValueAsString(requestDto)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(20L))
-                .andExpect(jsonPath("$.title").value("Santorini Sunset"));
+                .andExpect(jsonPath("$.title").value("Santorini Sunset"))
+                .andExpect(jsonPath("$.totalDays").value(5));
+    }
+
+    @Test
+    @DisplayName("POST /api/locations when endDate is earlier than startDate should return 400 Bad Request")
+    void shouldReturn400WhenEndDateBeforeStartDateOnCreate() throws Exception {
+        CreateLocationRequestDto invalidRangeDto = CreateLocationRequestDto.builder()
+                .title("Invalid Date Trip")
+                .city("Oia")
+                .country("Greece")
+                .category(LocationCategory.BEACH)
+                .startDate(LocalDate.of(2026, 12, 14))
+                .endDate(LocalDate.of(2026, 12, 10))
+                .build();
+
+        mockMvc.perform(post("/api/locations")
+                        .with(authentication(auth))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidRangeDto)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors.dateRangeValid").value("End date cannot be earlier than start date"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/locations/{id} when endDate is earlier than startDate should return 400 Bad Request")
+    void shouldReturn400WhenEndDateBeforeStartDateOnUpdate() throws Exception {
+        UpdateLocationRequestDto invalidRangeDto = UpdateLocationRequestDto.builder()
+                .title("Invalid Date Trip")
+                .city("Oia")
+                .country("Greece")
+                .category(LocationCategory.BEACH)
+                .startDate(LocalDate.of(2026, 12, 14))
+                .endDate(LocalDate.of(2026, 12, 10))
+                .build();
+
+        mockMvc.perform(put("/api/locations/20")
+                        .with(authentication(auth))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidRangeDto)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errors.dateRangeValid").value("End date cannot be earlier than start date"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.htut.travelmate.services;
 
 import com.htut.travelmate.common.exception.ResourceNotFoundException;
 import com.htut.travelmate.dtos.CreateLocationRequestDto;
+import com.htut.travelmate.dtos.LocationPayload;
 import com.htut.travelmate.dtos.LocationResponseDto;
 import com.htut.travelmate.dtos.LocationStatsDto;
 import com.htut.travelmate.dtos.UpdateLocationRequestDto;
@@ -52,16 +53,9 @@ public class LocationService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
         Location location = Location.builder()
-                .title(dto.getTitle().trim())
-                .city(dto.getCity().trim())
-                .country(dto.getCountry().trim())
-                .latitude(dto.getLatitude())
-                .longitude(dto.getLongitude())
-                .description(dto.getDescription())
-                .category(dto.getCategory())
-                .visitedAt(dto.getVisitedAt())
                 .user(user)
                 .build();
+        applyPayload(location, dto);
 
         Location savedLocation = locationRepository.save(location);
         return LocationResponseDto.fromEntity(savedLocation);
@@ -73,6 +67,13 @@ public class LocationService {
         Location location = locationRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Location not found with id: " + id));
 
+        applyPayload(location, dto);
+
+        Location updatedLocation = locationRepository.save(location);
+        return LocationResponseDto.fromEntity(updatedLocation);
+    }
+
+    private void applyPayload(Location location, LocationPayload dto) {
         location.setTitle(dto.getTitle().trim());
         location.setCity(dto.getCity().trim());
         location.setCountry(dto.getCountry().trim());
@@ -80,10 +81,8 @@ public class LocationService {
         location.setLongitude(dto.getLongitude());
         location.setDescription(dto.getDescription());
         location.setCategory(dto.getCategory());
-        location.setVisitedAt(dto.getVisitedAt());
-
-        Location updatedLocation = locationRepository.save(location);
-        return LocationResponseDto.fromEntity(updatedLocation);
+        location.setStartDate(dto.getStartDate());
+        location.setEndDate(dto.getEndDate());
     }
 
     @Transactional

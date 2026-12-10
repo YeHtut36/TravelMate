@@ -33,7 +33,7 @@
           </div>
         </div>
 
-        <button nz-button nzType="primary" nzSize="large" class="add-btn" (click)="openCreateDrawer()">
+        <button nz-button nzType="primary" nzSize="large" class="add-btn" (click)="openCreateModal()">
           <span nz-icon nzType="plus"></span> Add Destination
         </button>
       </div>
@@ -132,7 +132,7 @@
                 Reset Filters
               </button>
             } @else {
-              <button nz-button nzType="primary" (click)="openCreateDrawer()">
+              <button nz-button nzType="primary" (click)="openCreateModal()">
                 <span nz-icon nzType="plus"></span> Add Your First Destination
               </button>
             }
@@ -164,7 +164,7 @@
                     nz-tooltip
                     nzTooltipTitle="Edit destination"
                     class="action-btn edit-btn"
-                    (click)="openEditDrawer(loc)"
+                    (click)="openEditModal(loc)"
                   >
                     <span nz-icon nzType="edit"></span>
                   </button>
@@ -203,10 +203,23 @@
               </div>
 
               <div class="card-footer">
-                @if (loc.visitedAt) {
-                  <span class="meta-tag visited-tag" nz-tooltip nzTooltipTitle="Date visited">
+                @if (loc.startDate && loc.endDate) {
+                  <span class="meta-tag visited-tag" nz-tooltip nzTooltipTitle="Travel dates">
                     <span nz-icon nzType="calendar"></span>
-                    {{ loc.visitedAt | date:'mediumDate' }}
+                    {{ loc.startDate | date:'mediumDate' }} – {{ loc.endDate | date:'mediumDate' }}
+                    @if (getLocationTotalDays(loc); as days) {
+                      <span class="days-pill">{{ formatDaysLabel(days) }}</span>
+                    }
+                  </span>
+                } @else if (loc.startDate) {
+                  <span class="meta-tag visited-tag" nz-tooltip nzTooltipTitle="Start date">
+                    <span nz-icon nzType="calendar"></span>
+                    From {{ loc.startDate | date:'mediumDate' }}
+                  </span>
+                } @else if (loc.endDate) {
+                  <span class="meta-tag visited-tag" nz-tooltip nzTooltipTitle="End date">
+                    <span nz-icon nzType="calendar"></span>
+                    Until {{ loc.endDate | date:'mediumDate' }}
                   </span>
                 }
 
@@ -239,7 +252,7 @@
                 <th>Destination</th>
                 <th>City & Country</th>
                 <th>Category</th>
-                <th>Visited Date</th>
+                <th>Trip Dates</th>
                 <th>Coordinates</th>
                 <th nzAlign="right">Actions</th>
               </tr>
@@ -268,7 +281,20 @@
                     </span>
                   </td>
                   <td>
-                    {{ loc.visitedAt ? (loc.visitedAt | date:'mediumDate') : '—' }}
+                    @if (loc.startDate && loc.endDate) {
+                      <div class="table-dates">
+                        <span>{{ loc.startDate | date:'mediumDate' }} – {{ loc.endDate | date:'mediumDate' }}</span>
+                        @if (getLocationTotalDays(loc); as days) {
+                          <span class="days-pill">{{ formatDaysLabel(days) }}</span>
+                        }
+                      </div>
+                    } @else if (loc.startDate) {
+                      <span>From {{ loc.startDate | date:'mediumDate' }}</span>
+                    } @else if (loc.endDate) {
+                      <span>Until {{ loc.endDate | date:'mediumDate' }}</span>
+                    } @else {
+                      <span class="muted-text">—</span>
+                    }
                   </td>
                   <td>
                     @if (loc.latitude && loc.longitude) {
@@ -282,7 +308,7 @@
                       nz-button
                       nzType="text"
                       nzSize="small"
-                      (click)="openEditDrawer(loc)"
+                      (click)="openEditModal(loc)"
                     >
                       <span nz-icon nzType="edit"></span>
                     </button>
@@ -307,159 +333,236 @@
     }
   </main>
 
-  <!-- Slide-over Drawer for Add / Edit Destination -->
-  <nz-drawer
-    [nzVisible]="isDrawerVisible()"
-    [nzWidth]="520"
-    [nzTitle]="drawerTitleTpl"
-    [nzFooter]="drawerFooterTpl"
-    (nzOnClose)="closeDrawer()"
+  <!-- Centered Modal for Add / Edit Destination -->
+  <nz-modal
+    [nzVisible]="isModalVisible()"
+    [nzCentered]="true"
+    [nzWidth]="'min(660px, 94vw)'"
+    [nzMaskClosable]="false"
+    nzWrapClassName="destination-modal-wrap"
+    [nzTitle]="modalTitleTpl"
+    [nzFooter]="modalFooterTpl"
+    (nzOnCancel)="closeModal()"
   >
-    <ng-container *nzDrawerContent>
-      <form nz-form [formGroup]="locationForm" nzLayout="vertical" class="drawer-form">
-        <!-- Title -->
-        <nz-form-item>
-          <nz-form-label nzRequired nzFor="title">Destination Title</nz-form-label>
-          <nz-form-control nzErrorTip="Please enter a destination title (max 120 chars)">
-            <input
-              nz-input
-              id="title"
-              formControlName="title"
-              placeholder="e.g. Eiffel Tower, Bagan Temples, Grand Canyon..."
-            />
-          </nz-form-control>
-        </nz-form-item>
-
-        <!-- Category Picker -->
-        <nz-form-item>
-          <nz-form-label nzRequired nzFor="category">Category</nz-form-label>
-          <nz-form-control nzErrorTip="Please select a category">
-            <nz-select id="category" formControlName="category" nzPlaceHolder="Select category">
-              @for (cat of categories; track cat) {
-                <nz-option
-                  [nzValue]="cat"
-                  [nzLabel]="getMeta(cat).label"
-                  [nzCustomContent]="true"
-                >
-                  <span nz-icon [nzType]="getMeta(cat).icon" [style.color]="getMeta(cat).color"></span>
-                  <span style="margin-left: 8px;">{{ getMeta(cat).label }}</span>
-                </nz-option>
-              }
-            </nz-select>
-          </nz-form-control>
-        </nz-form-item>
-
-        <!-- City & Country 2-Column Row -->
-        <div nz-row [nzGutter]="16">
-          <div nz-col [nzSpan]="12">
-            <nz-form-item>
-              <nz-form-label nzRequired nzFor="city">City / Region</nz-form-label>
-              <nz-form-control nzErrorTip="City is required">
-                <input nz-input id="city" formControlName="city" placeholder="e.g. Paris" />
-              </nz-form-control>
-            </nz-form-item>
+    <ng-container *nzModalContent>
+      <form nz-form [formGroup]="locationForm" nzLayout="vertical" class="destination-form">
+        <!-- Section 1: Destination Basics -->
+        <div class="form-section">
+          <div class="section-heading">
+            <span nz-icon nzType="environment" class="section-icon"></span>
+            <span>Destination Details</span>
           </div>
-          <div nz-col [nzSpan]="12">
-            <nz-form-item>
-              <nz-form-label nzRequired nzFor="country">Country</nz-form-label>
-              <nz-form-control nzErrorTip="Country is required">
-                <input nz-input id="country" formControlName="country" placeholder="e.g. France" />
-              </nz-form-control>
-            </nz-form-item>
+
+          <nz-form-item>
+            <nz-form-label nzRequired nzFor="title">Destination Title</nz-form-label>
+            <nz-form-control nzErrorTip="Please enter a destination title (max 120 chars)">
+              <nz-input-group nzPrefixIcon="tag">
+                <input
+                  nz-input
+                  id="title"
+                  formControlName="title"
+                  placeholder="e.g. Eiffel Tower, Bagan Temples, Grand Canyon"
+                />
+              </nz-input-group>
+            </nz-form-control>
+          </nz-form-item>
+
+          <nz-form-item>
+            <nz-form-label nzRequired nzFor="category">Category</nz-form-label>
+            <nz-form-control nzErrorTip="Please select a category">
+              <nz-select id="category" formControlName="category" nzPlaceHolder="Select a category" nzSize="large">
+                @for (cat of categories; track cat) {
+                  <nz-option
+                    [nzValue]="cat"
+                    [nzLabel]="getMeta(cat).label"
+                    [nzCustomContent]="true"
+                  >
+                    <span nz-icon [nzType]="getMeta(cat).icon" [style.color]="getMeta(cat).color"></span>
+                    <span style="margin-left: 8px;">{{ getMeta(cat).label }}</span>
+                  </nz-option>
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+
+          <div nz-row [nzGutter]="[16, 0]">
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzRequired nzFor="city">City / Region</nz-form-label>
+                <nz-form-control nzErrorTip="City is required">
+                  <input nz-input id="city" formControlName="city" placeholder="e.g. Paris" />
+                </nz-form-control>
+              </nz-form-item>
+            </div>
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzRequired nzFor="country">Country</nz-form-label>
+                <nz-form-control nzErrorTip="Country is required">
+                  <input nz-input id="country" formControlName="country" placeholder="e.g. France" />
+                </nz-form-control>
+              </nz-form-item>
+            </div>
           </div>
         </div>
 
-        <!-- Coordinates 2-Column Row -->
-        <div nz-row [nzGutter]="16">
-          <div nz-col [nzSpan]="12">
-            <nz-form-item>
-              <nz-form-label nzFor="latitude">
-                Latitude
-                <span class="field-hint">(optional)</span>
-              </nz-form-label>
-              <nz-form-control nzErrorTip="Must be between -90 and 90">
-                <input
-                  nz-input
-                  type="number"
-                  step="0.0001"
-                  id="latitude"
-                  formControlName="latitude"
-                  placeholder="e.g. 48.8584"
-                />
+        <!-- Section 2: Trip Dates & Calculated Total Days -->
+        <div class="form-section form-section-highlight">
+          <div class="section-heading">
+            <span nz-icon nzType="calendar" class="section-icon"></span>
+            <span>Travel Dates</span>
+            <span class="field-hint">(optional)</span>
+          </div>
+
+          <div nz-row [nzGutter]="[16, 0]">
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzFor="startDate">Start Date</nz-form-label>
+                <nz-form-control>
+                  <nz-date-picker
+                    id="startDate"
+                    formControlName="startDate"
+                    [nzDisabledDate]="disabledStartDate"
+                    nzPlaceHolder="Select start date"
+                    class="full-width-picker"
+                  ></nz-date-picker>
+                </nz-form-control>
+              </nz-form-item>
+            </div>
+
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzFor="endDate">End Date</nz-form-label>
+                <nz-form-control>
+                  <nz-date-picker
+                    id="endDate"
+                    formControlName="endDate"
+                    [nzDisabledDate]="disabledEndDate"
+                    [nzStatus]="locationForm.hasError('dateRangeInvalid') ? 'error' : ''"
+                    nzPlaceHolder="Select end date"
+                    class="full-width-picker"
+                  ></nz-date-picker>
+                </nz-form-control>
+              </nz-form-item>
+            </div>
+          </div>
+
+          @if (locationForm.hasError('dateRangeInvalid')) {
+            <nz-alert
+              nzType="error"
+              nzShowIcon
+              nzMessage="End Date cannot be earlier than Start Date."
+              class="date-error-alert"
+            ></nz-alert>
+          }
+
+          @if (calculatedTotalDays() !== null) {
+            <nz-form-item class="total-days-item">
+              <nz-form-label nzFor="totalDays">Total Days</nz-form-label>
+              <nz-form-control>
+                <nz-input-group nzPrefixIcon="clock-circle" class="total-days-input-group">
+                  <input
+                    nz-input
+                    id="totalDays"
+                    formControlName="totalDays"
+                    readonly
+                    aria-readonly="true"
+                  />
+                </nz-input-group>
+                <span class="total-days-hint">Calculated automatically (inclusive of start and end dates)</span>
               </nz-form-control>
             </nz-form-item>
-          </div>
-          <div nz-col [nzSpan]="12">
-            <nz-form-item>
-              <nz-form-label nzFor="longitude">
-                Longitude
-                <span class="field-hint">(optional)</span>
-              </nz-form-label>
-              <nz-form-control nzErrorTip="Must be between -180 and 180">
-                <input
-                  nz-input
-                  type="number"
-                  step="0.0001"
-                  id="longitude"
-                  formControlName="longitude"
-                  placeholder="e.g. 2.2945"
-                />
-              </nz-form-control>
-            </nz-form-item>
-          </div>
+          }
         </div>
 
-        <!-- Visited Date -->
-        <nz-form-item>
-          <nz-form-label nzFor="visitedAt">
-            Date Visited
+        <!-- Section 3: Coordinates & Notes -->
+        <div class="form-section">
+          <div class="section-heading">
+            <span nz-icon nzType="compass" class="section-icon"></span>
+            <span>Coordinates & Memories</span>
             <span class="field-hint">(optional)</span>
-          </nz-form-label>
-          <nz-form-control>
-            <nz-date-picker
-              id="visitedAt"
-              formControlName="visitedAt"
-              style="width: 100%;"
-              nzPlaceHolder="Select date visited"
-            ></nz-date-picker>
-          </nz-form-control>
-        </nz-form-item>
+          </div>
 
-        <!-- Description / Notes -->
-        <nz-form-item>
-          <nz-form-label nzFor="description">
-            Notes & Memories
-            <span class="field-hint">(optional)</span>
-          </nz-form-label>
-          <nz-form-control nzErrorTip="Description cannot exceed 2000 characters">
-            <textarea
-              nz-input
-              id="description"
-              formControlName="description"
-              rows="4"
-              placeholder="What made this place special? Favorite food, scenic spots, travel tips..."
-            ></textarea>
-          </nz-form-control>
-        </nz-form-item>
+          <div nz-row [nzGutter]="[16, 0]">
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzFor="latitude">Latitude</nz-form-label>
+                <nz-form-control nzErrorTip="Must be between -90 and 90">
+                  <input
+                    nz-input
+                    type="number"
+                    step="0.0001"
+                    id="latitude"
+                    formControlName="latitude"
+                    placeholder="e.g. 48.8584"
+                  />
+                </nz-form-control>
+              </nz-form-item>
+            </div>
+            <div nz-col [nzXs]="24" [nzSm]="12">
+              <nz-form-item>
+                <nz-form-label nzFor="longitude">Longitude</nz-form-label>
+                <nz-form-control nzErrorTip="Must be between -180 and 180">
+                  <input
+                    nz-input
+                    type="number"
+                    step="0.0001"
+                    id="longitude"
+                    formControlName="longitude"
+                    placeholder="e.g. 2.2945"
+                  />
+                </nz-form-control>
+              </nz-form-item>
+            </div>
+          </div>
+
+          <nz-form-item class="last-form-item">
+            <nz-form-label nzFor="description">Notes & Memories</nz-form-label>
+            <nz-form-control nzErrorTip="Description cannot exceed 2000 characters">
+              <textarea
+                nz-input
+                id="description"
+                formControlName="description"
+                rows="3"
+                placeholder="What made this place special? Favorite food, scenic spots, travel tips..."
+              ></textarea>
+            </nz-form-control>
+          </nz-form-item>
+        </div>
       </form>
     </ng-container>
 
-    <ng-template #drawerTitleTpl>
-      <div class="drawer-header-title">
-        <span nz-icon [nzType]="editingLocationId() ? 'edit' : 'plus'"></span>
-        <span>{{ editingLocationId() ? 'Edit Destination' : 'Add New Destination' }}</span>
+    <ng-template #modalTitleTpl>
+      <div class="modal-header-wrapper">
+        <div class="modal-header-icon">
+          <span nz-icon [nzType]="editingLocationId() ? 'edit' : 'plus'"></span>
+        </div>
+        <div>
+          <div class="modal-header-title">
+            {{ editingLocationId() ? 'Edit Destination' : 'Add New Destination' }}
+          </div>
+          <div class="modal-header-subtitle">
+            {{
+              editingLocationId()
+                ? 'Update destination details, travel dates, or memories.'
+                : 'Save a new place to your personal travel journal.'
+            }}
+          </div>
+        </div>
       </div>
     </ng-template>
 
-    <ng-template #drawerFooterTpl>
-      <div class="drawer-footer-actions">
-        <button nz-button nzType="default" (click)="closeDrawer()" [disabled]="isSubmitting()">
+    <ng-template #modalFooterTpl>
+      <div class="modal-footer-actions">
+        <button nz-button nzType="default" nzSize="large" (click)="closeModal()" [disabled]="isSubmitting()">
           Cancel
         </button>
         <button
           nz-button
           nzType="primary"
+          nzSize="large"
+          class="modal-submit-btn"
           [nzLoading]="isSubmitting()"
+          [disabled]="locationForm.invalid"
           (click)="submitLocation()"
         >
           <span nz-icon nzType="check"></span>
@@ -467,5 +570,5 @@
         </button>
       </div>
     </ng-template>
-  </nz-drawer>
+  </nz-modal>
 </div>

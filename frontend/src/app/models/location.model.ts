@@ -35,7 +35,9 @@ export interface LocationItem {
   longitude?: number | null;
   description?: string | null;
   category: LocationCategory;
-  visitedAt?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  totalDays?: number | null;
   createdAt: string;
   updatedAt?: string | null;
 }
@@ -48,7 +50,8 @@ export interface CreateLocationRequest {
   longitude?: number | null;
   description?: string | null;
   category: LocationCategory;
-  visitedAt?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface UpdateLocationRequest {
@@ -59,7 +62,8 @@ export interface UpdateLocationRequest {
   longitude?: number | null;
   description?: string | null;
   category: LocationCategory;
-  visitedAt?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface LocationStats {

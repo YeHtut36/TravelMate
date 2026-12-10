@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Response payload representing location details.
@@ -27,7 +28,9 @@ public class LocationResponseDto {
     private Double longitude;
     private String description;
     private LocationCategory category;
-    private LocalDate visitedAt;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    private Integer totalDays;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -41,9 +44,21 @@ public class LocationResponseDto {
                 .longitude(location.getLongitude())
                 .description(location.getDescription())
                 .category(location.getCategory())
-                .visitedAt(location.getVisitedAt())
+                .startDate(location.getStartDate())
+                .endDate(location.getEndDate())
+                .totalDays(calculateTotalDays(location.getStartDate(), location.getEndDate()))
                 .createdAt(location.getCreatedAt())
                 .updatedAt(location.getUpdatedAt())
                 .build();
+    }
+
+    /**
+     * Computes inclusive day count between start and end dates.
+     */
+    public static Integer calculateTotalDays(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null || endDate.isBefore(startDate)) {
+            return null;
+        }
+        return (int) (ChronoUnit.DAYS.between(startDate, endDate) + 1);
     }
 }

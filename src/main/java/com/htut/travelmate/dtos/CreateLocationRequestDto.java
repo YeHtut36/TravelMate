@@ -16,7 +16,7 @@ import java.time.LocalDate;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class CreateLocationRequestDto {
+public class CreateLocationRequestDto implements LocationPayload {
 
     @NotBlank(message = "Location title is required")
     @Size(max = 120, message = "Title cannot exceed 120 characters")
@@ -44,5 +44,7 @@ public class CreateLocationRequestDto {
     @NotNull(message = "Category is required")
     private LocationCategory category;
 
-    private LocalDate visitedAt;
+    private LocalDate startDate;
+
+    private LocalDate endDate;
 }

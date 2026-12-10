@@ -62,7 +62,8 @@ class LocationServiceTest {
                 .longitude(-112.1129)
                 .description("Incredible natural wonder")
                 .category(LocationCategory.NATURE)
-                .visitedAt(LocalDate.of(2023, 5, 20))
+                .startDate(LocalDate.of(2026, 12, 10))
+                .endDate(LocalDate.of(2026, 12, 14))
                 .user(user)
                 .createdAt(Instant.now())
                 .build();
@@ -117,7 +118,8 @@ class LocationServiceTest {
                 .longitude(-72.5450)
                 .description("Ancient Incan citadel")
                 .category(LocationCategory.HISTORICAL)
-                .visitedAt(LocalDate.of(2022, 9, 15))
+                .startDate(LocalDate.of(2026, 12, 10))
+                .endDate(LocalDate.of(2026, 12, 14))
                 .build();
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
@@ -134,7 +136,23 @@ class LocationServiceTest {
         assertThat(created.getId()).isEqualTo(101L);
         assertThat(created.getTitle()).isEqualTo("Machu Picchu");
         assertThat(created.getCategory()).isEqualTo(LocationCategory.HISTORICAL);
+        assertThat(created.getStartDate()).isEqualTo(LocalDate.of(2026, 12, 10));
+        assertThat(created.getEndDate()).isEqualTo(LocalDate.of(2026, 12, 14));
+        assertThat(created.getTotalDays()).isEqualTo(5);
         verify(locationRepository).save(any(Location.class));
+    }
+
+    @Test
+    @DisplayName("Should calculate inclusive total days for same-day and missing-date trips")
+    void shouldCalculateTotalDaysEdgeCases() {
+        assertThat(LocationResponseDto.calculateTotalDays(
+                LocalDate.of(2026, 12, 10),
+                LocalDate.of(2026, 12, 10)
+        )).isEqualTo(1);
+        assertThat(LocationResponseDto.calculateTotalDays(
+                LocalDate.of(2026, 12, 10),
+                null
+        )).isNull();
     }
 
     @Test
@@ -148,7 +166,8 @@ class LocationServiceTest {
                 .longitude(-112.1401)
                 .description("Updated description")
                 .category(LocationCategory.ADVENTURE)
-                .visitedAt(LocalDate.of(2023, 6, 1))
+                .startDate(LocalDate.of(2023, 6, 1))
+                .endDate(LocalDate.of(2023, 6, 3))
                 .build();
 
         when(locationRepository.findByIdAndUserId(100L, 1L))
@@ -160,6 +179,7 @@ class LocationServiceTest {
 
         assertThat(updated.getTitle()).isEqualTo("Grand Canyon South Rim");
         assertThat(updated.getCategory()).isEqualTo(LocationCategory.ADVENTURE);
+        assertThat(updated.getTotalDays()).isEqualTo(3);
         verify(locationRepository).save(sampleLocation);
     }
 
